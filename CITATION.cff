@@ -1,0 +1,22 @@
+cff-version: "1.2.0"
+message: >-
+  Cite this work when using the dataset, decoder or research note.
+  The code uses MIT. The note and Olsi Selimi's original dataset contributions
+  use CC BY 4.0. See README.md for the separate source credits and licences.
+type: dataset
+title: "Galileo emergency warning test messages"
+authors:
+  - given-names: "Olsi"
+    family-names: "Selimi"
+version: "1.0.0"
+abstract: >-
+  None of 94 distinct Galileo emergency warning test messages recorded before
+  December 2026 passed the 20-bit longitudinal redundancy check defined in
+  Galileo OS SIS ICD issue 2.3. This collection includes 92 messages, links
+  to the two other sources, an offline Python decoder, tests and a research note.
+keywords:
+  - Galileo
+  - Emergency Warning Satellite Service
+  - EWSS
+  - Common Alert Message Format
+  - longitudinal redundancy check
