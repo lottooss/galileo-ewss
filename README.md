@@ -93,6 +93,8 @@ The record remains unchanged.
 ## Citation and licences
 
 Selimi, Olsi. *Galileo emergency warning test messages*. Version 1.0.0.
+[Zenodo DOI 10.5281/zenodo.25640666](https://doi.org/10.5281/zenodo.25640666)
+
 The [citation metadata](CITATION.cff) covers the dataset, decoder and note.
 
 Copyright © 2026 Olsi Selimi.

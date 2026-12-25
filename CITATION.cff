@@ -9,6 +9,7 @@ authors:
   - given-names: "Olsi"
     family-names: "Selimi"
 version: "1.0.0"
+doi: "10.5281/zenodo.25640666"
 abstract: >-
   None of 94 distinct Galileo emergency warning test messages recorded before
   December 2026 passed the 20-bit longitudinal redundancy check defined in
