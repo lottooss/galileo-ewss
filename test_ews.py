@@ -6,6 +6,8 @@ import json
 import random
 import unittest
 from collections import Counter
+from contextlib import redirect_stdout
+from io import StringIO
 from pathlib import Path
 
 import ews
@@ -127,6 +129,27 @@ class RecordedMessages(unittest.TestCase):
     def parts(self, ident):
         return list(ews.parse_hex(self.by_id[ident]["parts_hex"]))
 
+    def test_audit_rejects_incomplete_or_oversized_bundle(self):
+        without_update = [r for r in self.rows if r["id"] != "ship-052"]
+        for rows in (without_update, [], self.rows + [self.rows[0]]):
+            with self.subTest(size=len(rows)), redirect_stdout(StringIO()) as output:
+                with self.assertRaisesRegex(ValueError, f"92.*{len(rows)}"):
+                    ews.audit(rows)
+                self.assertEqual(output.getvalue(), "")
+
+    def test_audit_rejects_replaced_id_even_at_correct_count(self):
+        for replacement in ("ship-046", "ship-999"):
+            rows = [dict(r, id=replacement) if r["id"] == "ship-052" else r for r in self.rows]
+            with self.subTest(replacement=replacement), redirect_stdout(StringIO()) as output:
+                with self.assertRaisesRegex(ValueError, "ship-052"):
+                    ews.audit(rows)
+                self.assertEqual(output.getvalue(), "")
+
+    def test_audit_accepts_complete_bundle_in_any_order(self):
+        with redirect_stdout(StringIO()) as output:
+            ews.audit(self.rows[::-1])
+        self.assertIn("0 of 92 bundled messages", output.getvalue())
+
     def test_distinct_counts_and_provenance(self):
         self.assertEqual(len(self.rows), 92)
         self.assertEqual(len(self.by_id), 92)
@@ -160,7 +183,7 @@ class RecordedMessages(unittest.TestCase):
                 for key, value in ews.decode(parts, historical=True).items():
                     self.assertEqual(row[key], value)
         self.assertEqual(frequencies, {6: 2, 8: 17, 10: 36, 12: 26, 14: 11})
-        self.assertEqual(Counter(r["layout"] for r in self.rows), {"2025-07": 90, "2025-12": 1, None: 1})
+        self.assertEqual(Counter(r["layout"] for r in self.rows), {"2025-07": 90, "2025-12": 2})
 
     def test_osor_pair(self):
         alert = ews.decode(self.parts("osor-alert"), historical=True)
@@ -173,19 +196,62 @@ class RecordedMessages(unittest.TestCase):
         self.assertEqual((f["lat"], f["lon"], f["onset"]), (41.9835, 2.553, "Mon 09:14 UTC"))
         self.assertEqual(clear["decoded"], dict(f, type="All clear"))
 
-    def test_inferred_layouts_require_the_observed_pattern(self):
+    def test_july_padding_and_parity(self):
         parts = self.parts("osor-alert")
         parts[7] ^= 1
         self.assertIsNone(ews.decode(parts, historical=True)["decoded"])
         parts[7] ^= 2  # Even again, but the observed zero filler is gone.
         self.assertIsNone(ews.decode(parts, historical=True)["decoded"])
-        naples = ews.decode(self.parts("ship-046"), historical=True)
-        self.assertEqual(naples["layout_check"], "no-known-parity")
-        self.assertEqual(naples["decoded"]["country"], 108)
-        unknown = ews.decode(self.parts("ship-052"), historical=True)
-        self.assertEqual(unknown["layout_check"], "unmatched")
-        self.assertIsNone(unknown["camf_122_bits"])
-        self.assertIsNone(unknown["decoded"])
+
+    def test_naples_messages(self):
+        for ident, payload, kind, severity, mismatch, failed in (
+            ("ship-046", 0x136004200020082E972295939C00000, "Alert", "Moderate", "0c939", 8),
+            ("ship-052", 0x236004600020082E972295939C00000, "Update", "Extreme", "dc938", 10),
+        ):
+            with self.subTest(ident=ident):
+                parts = self.parts(ident)
+                strict = ews.decode(parts)
+                self.assertIsNone(strict["camf_122_bits"])
+                row = ews.decode(parts, historical=True)
+                self.assertEqual(row["icd_2_3"], strict["icd_2_3"])
+                self.assertFalse(row["icd_2_3"]["lrc_pass"])
+                self.assertEqual(row["icd_2_3"]["mismatch_hex"], mismatch)
+                self.assertEqual(row["icd_2_3"]["failed_columns"], failed)
+                self.assertEqual(row["layout"], "2025-12")
+                self.assertEqual(row["layout_check"], "overall-even")
+                self.assertEqual(row["camf_122_bits"], f"{payload:0122b}")
+                f = row["decoded"]
+                self.assertEqual((f["type"], f["severity"]), (kind, severity))
+                self.assertEqual((f["country"], f["provider"], f["hazard"]), (108, 0, 8))
+                self.assertEqual((f["onset"], f["duration"]), (None, 2))
+                self.assertEqual((f["instruction_a"], f["instruction_b"]), (1, 0))
+                self.assertEqual((f["lat"], f["lon"]), (41.0359, 14.5364))
+
+    def test_naples_padding_and_parity(self):
+        for ident in ("ship-046", "ship-052"):
+            for position in [*range(57, 61), *range(131, 160), 160]:
+                with self.subTest(ident=ident, position=position):
+                    parts = self.parts(ident)
+                    if position != 160:
+                        # Keep even parity so that only the padding is wrong.
+                        part, bit = divmod(position - 1, 20)
+                        parts[part] ^= 1 << (19 - bit)
+                    parts[7] ^= 1
+                    result = ews.decode(parts, historical=True)
+                    self.assertEqual(result["layout_check"], "unmatched")
+                    self.assertIsNone(result["camf_122_bits"])
+                    self.assertIsNone(result["decoded"])
+
+    def test_naples_payload_boundaries(self):
+        parts = self.parts("ship-046")
+        # Change both ends of each CAMF span without changing overall parity.
+        for position in (1, 56, 65, 130):
+            part, bit = divmod(position - 1, 20)
+            parts[part] ^= 1 << (19 - bit)
+        result = ews.decode(parts, historical=True)
+        original = 0x136004200020082E972295939C00000
+        expected = original ^ (1 << 121) ^ (1 << 66) ^ (1 << 65) ^ 1
+        self.assertEqual(result["camf_122_bits"], f"{expected:0122b}")
 
     def test_retained_geography_and_october_message(self):
         for ident, expected in [

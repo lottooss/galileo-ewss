@@ -8,7 +8,7 @@ title: "Galileo emergency warning test messages"
 authors:
   - given-names: "Olsi"
     family-names: "Selimi"
-version: "1.0.0"
+version: "1.0.1"
 doi: "10.5281/zenodo.25640666"
 abstract: >-
   None of 94 distinct Galileo emergency warning test messages recorded before

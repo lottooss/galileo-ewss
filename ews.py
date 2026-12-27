@@ -13,6 +13,7 @@ from pathlib import Path
 
 NOTICE = "test data, sender not verified"
 DATA = Path(__file__).with_name("messages.json")
+BUNDLED_IDS = {"osor-alert", "osor-all-clear", "vilnius"} | {f"ship-{i:03d}" for i in range(1, 90)}
 WIDTHS = (2, 9, 5, 7, 2, 1, 14, 2, 1, 3, 10, 16, 17, 5, 5, 6, 2, 15)
 
 
@@ -93,13 +94,13 @@ def _extract(bits, lrc_pass, historical):
     if not historical:
         return None, None, "lrc-failed"
 
-    # Both patterns were inferred after inspecting historical test messages.
-    body = bits[:60] + bits[64:]
-    if (body[:21] == "0" * 21 and body[143:155] == "0" * 12
-            and bits.count("1") % 2 == 0):
-        return body[21:143], "2025-07", "overall-even"
-    if body[11:15] == "0000" and body[126:] == "1" * 30:
-        return body[:11] + body[15:126], "2025-12", "no-known-parity"
+    # Count all 160 bits, including the code. Bit 160 completes even parity.
+    if bits.count("1") % 2 == 0:
+        if bits[:21] == "0" * 21 and bits[147:159] == "0" * 12:
+            return bits[21:60] + bits[64:147], "2025-07", "overall-even"
+        # Algafix's GalileoSARlib CAMF positions, with ones at 131-159 in the ship data.
+        if bits[56:60] == "0000" and bits[130:159] == "1" * 29:
+            return bits[:56] + bits[64:130], "2025-12", "overall-even"
     return None, None, "unmatched"
 
 
@@ -125,7 +126,13 @@ def decode(parts, *, historical=False):
 
 
 def audit(rows):
-    """Recompute the bundled results from the words, counting each message once."""
+    """Check that the entire bundle is present before reporting any results."""
+    if len(rows) != len(BUNDLED_IDS):
+        raise ValueError(f"Expected {len(BUNDLED_IDS)} bundled messages, found {len(rows)}")
+    missing = BUNDLED_IDS.difference(row["id"] for row in rows)
+    if missing:
+        raise ValueError(f"Missing message IDs: {', '.join(sorted(missing))}")
+
     seen = set()
     counts = Counter()
     layouts = Counter()

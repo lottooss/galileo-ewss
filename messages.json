@@ -3,14 +3,14 @@
   "release": {
     "title": "Galileo emergency warning test messages",
     "author": "Olsi Selimi",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "contributions_licence": "CC BY 4.0",
     "contributions_licence_url": "https://creativecommons.org/licenses/by/4.0/",
     "scope": "Applies to Olsi Selimi's original contributions only. Each source retains the terms listed in sources."
   },
   "description": "Historical Galileo emergency warning tests only. Never use for live alerts or transmission.",
   "unit": "One distinct code-0101 message per eight 20-bit data parts in reception order.",
-  "changes": "Extracted warning words, combined identical messages, counted receptions and satellites, and added parity results and inferred CAMF 1.2 fields.",
+  "changes": "Extracted warning words, combined identical messages, counted receptions and satellites, and added parity results and inferred CAMF 1.2 fields. Version 1.0.1 corrects ship-046 and decodes ship-052 using the CAMF positions identified by Algafix in GalileoSARlib. Both interpretations are provisional.",
   "sources": {
     "madrid": {
       "creators": [
@@ -1855,19 +1855,19 @@
         "failed_columns": 8
       },
       "layout": "2025-12",
-      "layout_check": "no-known-parity",
-      "camf_122_bits": "01001101100000010000100000000000000010000000001000000000101110100101110010001010010101100100111001110000000000000000000000",
+      "layout_check": "overall-even",
+      "camf_122_bits": "01001101100000000001000010000000000000001000000000100000101110100101110010001010010101100100111001110000000000000000000000",
       "decoded": {
         "type": "Alert",
         "country": 108,
-        "provider": 1,
-        "hazard": 4,
-        "severity": "Unknown",
+        "provider": 0,
+        "hazard": 8,
+        "severity": "Moderate",
         "next_week": false,
-        "onset": "Mon 00:07 UTC",
-        "duration": 0,
+        "onset": null,
+        "duration": 2,
         "library": [0, 0],
-        "instruction_a": 16,
+        "instruction_a": 1,
         "instruction_b": 0,
         "lat": 41.0359,
         "lon": 14.5364,
@@ -2082,10 +2082,28 @@
         "mismatch_hex": "dc938",
         "failed_columns": 10
       },
-      "layout": null,
-      "layout_check": "unmatched",
-      "camf_122_bits": null,
-      "decoded": null
+      "layout": "2025-12",
+      "layout_check": "overall-even",
+      "camf_122_bits": "10001101100000000001000110000000000000001000000000100000101110100101110010001010010101100100111001110000000000000000000000",
+      "decoded": {
+        "type": "Update",
+        "country": 108,
+        "provider": 0,
+        "hazard": 8,
+        "severity": "Extreme",
+        "next_week": false,
+        "onset": null,
+        "duration": 2,
+        "library": [0, 0],
+        "instruction_a": 1,
+        "instruction_b": 0,
+        "lat": 41.0359,
+        "lon": 14.5364,
+        "semi_major_km": 66.83,
+        "semi_minor_km": 66.83,
+        "azimuth_deg": 0.0,
+        "specific": [0, 0]
+      }
     },
     {
       "id": "ship-053",
